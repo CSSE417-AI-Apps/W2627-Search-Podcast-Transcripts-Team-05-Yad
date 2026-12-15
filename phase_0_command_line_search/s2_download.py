@@ -1,8 +1,12 @@
 """Stage 2: Download. For each episode, get the feed's VTT transcript, or the audio if there isn't one.
 
 For each episode in data/{folder_name}/episodes.json:
-  has a vtt_url  ->  data/{folder_name}/raw_transcripts/{filename}.vtt
-  otherwise      ->  data/{folder_name}/audio/{filename}.{ext}   (Whisper will transcribe it in stage 3)
+  has a vtt_url                    ->  data/{folder_name}/raw_transcripts/{filename}.vtt
+  no vtt_url, download_audio true  ->  data/{folder_name}/audio/{filename}.{ext}   (Whisper will transcribe it in stage 3)
+  no vtt_url, download_audio false ->  not downloaded; counted in the "Audio off" column
+
+download_audio is set for each podcast in podcasts.json. It's false for shows with too much
+audio to transcribe (Crypto 101 has about 800 episodes with no VTT). If it's missing, it counts as false.
 
 Never redoes work: an episode is skipped if its transcripts/{filename}.json, its audio, or its VTT
 already exists. Stopped halfway (Ctrl-C, laptop asleep)? Run the same command again.
@@ -24,7 +28,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 # Stage 1 already knows where the data lives and how to download a file safely, so reuse it.
-# download() saves to {path}.part and renames it when complete, so a stopped download never looks finished.
+# download() saves to {path}.part and renames it only when complete, so a stopped or cut-off download never looks finished.
 from s1_discover import DATA_DIR, download, load_podcasts
 
 # The file extension for each audio_type in episodes.json. Anything else falls back to the url's extension.
@@ -96,17 +100,20 @@ def plan_jobs(podcasts, stats, force):
             continue
         with open(episodes_path, encoding="utf-8") as f:
             episodes = json.load(f)
-        stats[name] = {"episodes": len(episodes), "downloaded": 0, "skipped": 0, "failed": 0, "bytes": 0}
+        stats[name] = {"episodes": len(episodes), "downloaded": 0, "skipped": 0, "audio_off": 0, "failed": 0, "bytes": 0}
         jobs = jobs_by_podcast[name] = []
+        wants_audio = podcast.get("download_audio", False)  # from podcasts.json
         for episode in episodes:
             if not force and already_have(folder, episode["filename"]):
                 stats[name]["skipped"] += 1
             elif episode["vtt_url"]:
                 path = folder / "raw_transcripts" / f"{episode['filename']}.vtt"
                 jobs.append(make_job(podcast, episode, "vtt", episode["vtt_url"], path))
-            elif episode["audio_url"]:
+            elif episode["audio_url"] and wants_audio:
                 path = folder / "audio" / f"{episode['filename']}{audio_extension(episode)}"
                 jobs.append(make_job(podcast, episode, "audio", episode["audio_url"], path))
+            elif episode["audio_url"]:
+                stats[name]["audio_off"] += 1  # no VTT, and this podcast's audio is turned off
             else:
                 print(f"  WARNING: no vtt_url and no audio_url, can't download: {episode['title']}")
                 stats[name]["failed"] += 1
@@ -161,11 +168,11 @@ def run_jobs(jobs, stats):
 
 def print_summary(podcasts, stats, seconds):
     """Print one row per podcast, then the total run time and how much was downloaded."""
-    rows = [(p["folder_name"], *(str(stats[p["folder_name"]][key]) for key in ("episodes", "downloaded", "skipped", "failed")))
+    rows = [(p["folder_name"], *(str(stats[p["folder_name"]][key]) for key in ("episodes", "downloaded", "skipped", "audio_off", "failed")))
             for p in podcasts if p["folder_name"] in stats]
     if not rows:
         return
-    headers = ("Podcast", "Episodes", "Downloaded", "Skipped", "Failed")
+    headers = ("Podcast", "Episodes", "Downloaded", "Skipped", "Audio off", "Failed")
     widths = [max(len(row[i]) for row in [headers, *rows]) for i in range(len(headers))]
     print()
     for row in [headers, *rows]:
