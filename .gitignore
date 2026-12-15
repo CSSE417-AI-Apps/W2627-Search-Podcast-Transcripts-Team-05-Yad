@@ -1,0 +1,10 @@
+# Downloaded podcast audio (stage 2). Far too big for git; s2_transcribe.py downloads it again when needed.
+data/*/audio/
+data/*/raw_transcripts/
+docs/*
+
+# Python's cache of compiled modules, created when one script imports another.
+__pycache__/
+
+# macOS folder metadata
+.DS_Store
