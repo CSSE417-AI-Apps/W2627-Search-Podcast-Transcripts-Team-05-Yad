@@ -83,14 +83,21 @@ def fetch_feeds(podcasts):
 def download(url, path):
     """Save url to {path}.part, then rename it to path once complete. Returns the byte count.
 
-    Renaming at the end means a crash halfway never leaves a half-written feed.xml.
+    Renaming at the end means a crash halfway never leaves a half-written file.
+    Raises OSError if the server sends fewer bytes than it promised (the connection dropped).
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     part_path = path.with_name(path.name + ".part")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        expected_size = response.headers.get("Content-Length")  # the size the server promised, if it said
         with open(part_path, "wb") as f:
             shutil.copyfileobj(response, f)
+    # If the connection drops early, copyfileobj() just stops, with no error. So check the size ourselves,
+    # before the rename: otherwise a cut-off file would get the finished name and never be downloaded again.
+    actual_size = part_path.stat().st_size
+    if expected_size is not None and actual_size != int(expected_size):
+        raise OSError(f"download cut off: got {actual_size:,} of {int(expected_size):,} bytes")
     os.replace(part_path, path)
     return path.stat().st_size
 

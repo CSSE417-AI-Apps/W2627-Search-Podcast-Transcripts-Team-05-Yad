@@ -2,21 +2,25 @@
   {
     "folder_name": "security-cryptography-whatever",
     "title": "Security Cryptography Whatever",
-    "feed_url": "https://rss.buzzsprout.com/1822302.rss"
+    "feed_url": "https://rss.buzzsprout.com/1822302.rss",
+    "download_audio": true
   },
   {
     "folder_name": "crypto-101",
     "title": "Crypto 101",
-    "feed_url": "https://feeds.redcircle.com/0db3d0cf-03b2-46da-b6df-5755ad63a6d5"
+    "feed_url": "https://feeds.redcircle.com/0db3d0cf-03b2-46da-b6df-5755ad63a6d5",
+    "download_audio": false
   },
   {
     "folder_name": "signals-and-threads",
     "title": "Signals and Threads",
-    "feed_url": "https://feeds.simplecast.com/L9810DOa"
-  }, 
+    "feed_url": "https://feeds.simplecast.com/L9810DOa",
+    "download_audio": true
+  },
   {
     "folder_name": "tech-wont-save-us",
     "title": "Tech Won't Save Us",
-    "feed_url": "https://rss.buzzsprout.com/1004689.rss"
+    "feed_url": "https://rss.buzzsprout.com/1004689.rss",
+    "download_audio": true
   }
 ]
